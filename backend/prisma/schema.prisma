@@ -1,0 +1,61 @@
+// Prisma schema for the Event Ticket Booking System.
+// SQLite is used as the database engine (file-based, no in-memory store).
+// Monetary values are stored as integer cents to avoid floating point issues.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  // SQLite does not support Prisma enums, so roles are validated at the application layer.
+  // Allowed values: "user" | "admin"
+  role         String    @default("user")
+  createdAt    DateTime  @default(now())
+  bookings     Booking[]
+}
+
+model Event {
+  id             String    @id @default(cuid())
+  eventCode      String    @unique
+  name           String
+  venue          String
+  // Allowed values: "concert" | "conference" | "sports" | "theatre" (validated by zod)
+  category       String
+  dateTime       DateTime
+  // Ticket price stored in integer cents (e.g. 2500 rupees => 250000 cents)
+  priceCents     Int
+  seatsAvailable Int
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  bookings       Booking[]
+
+  @@index([dateTime])
+  @@index([category])
+}
+
+model Booking {
+  id         String   @id @default(cuid())
+  userId     String
+  eventId    String
+  tickets    Int
+  // Total price in integer cents: price at the time of booking * tickets
+  totalCents Int
+  bookedAt   DateTime @default(now())
+  // Allowed values: "confirmed" | "cancelled" (validated at the application layer)
+  status     String   @default("confirmed")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([eventId])
+  @@index([status])
+}
