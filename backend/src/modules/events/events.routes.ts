@@ -10,6 +10,8 @@ import { requireAdmin, requireAuth } from '../../middleware/auth';
 import { validateBody, validateQuery } from '../../middleware/validate';
 import * as eventsController from './events.controller';
 import { addSeatsSchema, createEventSchema, searchEventsSchema, updateEventSchema } from './events.schema';
+import * as bookingsController from '../bookings/bookings.controller';
+import { bookSchema } from '../bookings/bookings.schema';
 
 export const eventsRouter = Router();
 
@@ -27,3 +29,4 @@ eventsRouter.post(
   validateBody(addSeatsSchema),
   eventsController.addSeats,
 );
+eventsRouter.post('/:id/book', validateBody(bookSchema), bookingsController.book);

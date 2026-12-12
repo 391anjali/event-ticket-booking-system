@@ -173,6 +173,8 @@ describe('GET /api/bookings/me', () => {
     const second = await createEvent(admin, { name: 'Second Event', dateTime: daysFromNow(9).toISOString() });
 
     const b1 = await api.post(`/api/events/${first.id}/book`).set(authHeader(token)).send({ tickets: 1 });
+    // bookedAt has millisecond resolution: keep the two timestamps apart.
+    await new Promise((resolve) => setTimeout(resolve, 10));
     const b2 = await api.post(`/api/events/${second.id}/book`).set(authHeader(token)).send({ tickets: 3 });
 
     const res = await api.get('/api/bookings/me').set(authHeader(token));
