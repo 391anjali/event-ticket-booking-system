@@ -1,0 +1,24 @@
+{
+  "name": "event-ticket-booking-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TDD Kata: Event Ticket Booking System (Incubyte Assessment) - Node.js/Express/TypeScript backend + React SPA frontend",
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "dev": "npx concurrently -n backend,frontend -c blue,green \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "test": "npm run test --prefix backend",
+    "test:coverage": "npm run test:coverage --prefix backend",
+    "db:migrate": "npm run db:migrate --prefix backend",
+    "db:seed": "npm run db:seed --prefix backend"
+  },
+  "keywords": [
+    "event-booking",
+    "express",
+    "react",
+    "tdd",
+    "typescript",
+    "prisma",
+    "sqlite"
+  ],
+  "license": "MIT"
+}

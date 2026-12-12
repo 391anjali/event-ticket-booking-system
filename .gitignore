@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Databases (SQLite files are generated via migrations, not committed)
+backend/prisma/*.db
+backend/prisma/*.db-journal
+*.sqlite
+
+# Test coverage
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Vite
+frontend/.vite/
+
+# Local bundles (do not commit the submission bundle itself)
+*.bundle
