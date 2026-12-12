@@ -319,3 +319,211 @@ describe('GET /api/events/search', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('PUT /api/events/:id (admin only)', () => {
+  beforeEach(resetDatabase);
+
+  it('updates the provided fields and returns the fresh event', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin, { name: 'Original Name', price: 100 });
+
+    const res = await api
+      .put(`/api/events/${event.id}`)
+      .set(authHeader(admin))
+      .send({ name: 'New Name', price: 250.5 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe('New Name');
+    expect(res.body.ticketPrice).toBe(250.5);
+    expect(res.body.venue).toBe('Grand Arena'); // untouched field
+    expect(new Date(res.body.dateTime).toISOString()).toBe(new Date(event.dateTime).toISOString());
+  });
+
+  it('rejects a non-admin user with 403', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin);
+    const { token } = await registerUser();
+
+    const res = await api
+      .put(`/api/events/${event.id}`)
+      .set(authHeader(token))
+      .send({ name: 'Hijacked' });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects an update to a duplicate event code with 409', async () => {
+    const admin = await createAdmin();
+    const first = await createEvent(admin, { eventCode: 'CODE-A' });
+    const second = await createEvent(admin, { eventCode: 'CODE-B' });
+
+    const res = await api
+      .put(`/api/events/${second.id}`)
+      .set(authHeader(admin))
+      .send({ eventCode: 'CODE-A' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/CODE-A/);
+
+    // The first event keeps its own code without a self-conflict.
+    const keepOwn = await api
+      .put(`/api/events/${first.id}`)
+      .set(authHeader(admin))
+      .send({ eventCode: 'CODE-A' });
+    expect(keepOwn.status).toBe(200);
+  });
+
+  it('returns 404 for an unknown event id', async () => {
+    const admin = await createAdmin();
+    const res = await api
+      .put('/api/events/does-not-exist')
+      .set(authHeader(admin))
+      .send({ name: 'New Name' });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('rejects an empty update body with 400', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin);
+
+    const res = await api.put(`/api/events/${event.id}`).set(authHeader(admin)).send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toMatch(/at least one field/i);
+  });
+
+  it('validates updated fields with the same rules as creation', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin);
+
+    const badCategory = await api
+      .put(`/api/events/${event.id}`)
+      .set(authHeader(admin))
+      .send({ category: 'opera' });
+    expect(badCategory.status).toBe(400);
+
+    const badPrice = await api
+      .put(`/api/events/${event.id}`)
+      .set(authHeader(admin))
+      .send({ price: 1.999 });
+    expect(badPrice.status).toBe(400);
+  });
+});
+
+describe('DELETE /api/events/:id (admin only)', () => {
+  beforeEach(resetDatabase);
+
+  it('deletes an event with 204 and removes it from the list', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin);
+
+    const del = await api.delete(`/api/events/${event.id}`).set(authHeader(admin));
+    expect(del.status).toBe(204);
+
+    const list = await api.get('/api/events').set(authHeader(admin));
+    expect(list.body).toHaveLength(0);
+  });
+
+  it('rejects a non-admin user with 403', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin);
+    const { token } = await registerUser();
+
+    const res = await api.delete(`/api/events/${event.id}`).set(authHeader(token));
+
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 404 for an unknown event id', async () => {
+    const admin = await createAdmin();
+    const res = await api.delete('/api/events/does-not-exist').set(authHeader(admin));
+    expect(res.status).toBe(404);
+  });
+
+  it('refuses to delete an event that still has confirmed bookings (409)', async () => {
+    const admin = await createAdmin();
+    const { user } = await registerUser();
+    const event = await createEvent(admin, { seatsAvailable: 10 });
+
+    // A confirmed booking blocks deletion (row inserted directly so this
+    // cycle only depends on the events module).
+    await prisma.booking.create({
+      data: { userId: user.id, eventId: event.id, tickets: 2, totalCents: 200, status: 'confirmed' },
+    });
+
+    const res = await api.delete(`/api/events/${event.id}`).set(authHeader(admin));
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/booking/i);
+
+    // Still listed: the delete was rejected.
+    const list = await api.get('/api/events').set(authHeader(admin));
+    expect(list.body.map((e: { id: string }) => e.id)).toContain(event.id);
+  });
+
+  it('allows deleting an event whose bookings were all cancelled', async () => {
+    const admin = await createAdmin();
+    const { user } = await registerUser();
+    const event = await createEvent(admin, { seatsAvailable: 10 });
+
+    await prisma.booking.create({
+      data: { userId: user.id, eventId: event.id, tickets: 2, totalCents: 200, status: 'cancelled' },
+    });
+
+    const res = await api.delete(`/api/events/${event.id}`).set(authHeader(admin));
+    expect(res.status).toBe(204);
+  });
+});
+
+describe('POST /api/events/:id/add-seats (admin only)', () => {
+  beforeEach(resetDatabase);
+
+  it('increases seatsAvailable by the given amount', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin, { seatsAvailable: 50 });
+
+    const res = await api
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(authHeader(admin))
+      .send({ seats: 25 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.seatsAvailable).toBe(75);
+  });
+
+  it('rejects zero, negative, fractional or missing seat counts with 400', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin);
+
+    for (const seats of [0, -5, 2.5, 'x', undefined]) {
+      const res = await api
+        .post(`/api/events/${event.id}/add-seats`)
+        .set(authHeader(admin))
+        .send(seats === undefined ? {} : { seats });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it('returns 404 for an unknown event id', async () => {
+    const admin = await createAdmin();
+    const res = await api
+      .post('/api/events/does-not-exist/add-seats')
+      .set(authHeader(admin))
+      .send({ seats: 10 });
+    expect(res.status).toBe(404);
+  });
+
+  it('rejects a non-admin user with 403', async () => {
+    const admin = await createAdmin();
+    const event = await createEvent(admin);
+    const { token } = await registerUser();
+
+    const res = await api
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(authHeader(token))
+      .send({ seats: 10 });
+
+    expect(res.status).toBe(403);
+  });
+});
