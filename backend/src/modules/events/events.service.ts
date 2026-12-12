@@ -6,7 +6,8 @@
  *  - money is stored as integer cents, surfaced as decimals
  *  - browsing (list & search) only ever shows *upcoming* events
  */
-import type { Event, Prisma } from '@prisma/client';
+import type { Event } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { conflict, notFound } from '../../lib/httpError';
 import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './events.schema';

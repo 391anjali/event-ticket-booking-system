@@ -7,7 +7,11 @@ import type { BookInput } from './bookings.schema';
 
 /** POST /api/events/:id/book */
 export async function book(req: Request, res: Response): Promise<void> {
-  const booking = await bookingsService.book(req.user!.id, req.params.id, req.body as BookInput);
+  const booking = await bookingsService.book(
+    req.user!.id,
+    req.params.id as string,
+    req.body as BookInput,
+  );
   res.status(201).json(booking);
 }
 
@@ -18,5 +22,5 @@ export async function listMine(req: Request, res: Response): Promise<void> {
 
 /** POST /api/bookings/:id/cancel */
 export async function cancel(req: Request, res: Response): Promise<void> {
-  res.json(await bookingsService.cancel(req.user!.id, req.params.id));
+  res.json(await bookingsService.cancel(req.user!.id, req.params.id as string));
 }

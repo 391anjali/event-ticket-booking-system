@@ -8,9 +8,10 @@
 import { execSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const backendRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
+// Vitest is always launched from the backend/ package (npm scripts), so the
+// working directory is the package root.
+const backendRoot = process.cwd();
 
 export function setup(): void {
   const testDb = resolve(backendRoot, 'prisma/test.db');

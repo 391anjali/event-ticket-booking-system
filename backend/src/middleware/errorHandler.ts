@@ -6,7 +6,7 @@
  * HttpErrors keep their status; anything else is a 500 (full details only
  * outside production).
  */
-import type { ErrorRequestHandler } from 'express';
+import type { ErrorRequestHandler, Request, Response } from 'express';
 import { env } from '../config/env';
 import { HttpError } from '../lib/httpError';
 
@@ -30,6 +30,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
  * JSON 404 for unknown API paths (keeps the API contract consistent;
  * non-API paths fall through to Express' default HTML 404).
  */
-export function apiNotFound(req: express.Request, res: express.Response): void {
+export function apiNotFound(req: Request, res: Response): void {
   res.status(404).json({ error: { message: `Cannot ${req.method} ${req.path}` } });
 }

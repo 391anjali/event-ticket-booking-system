@@ -25,18 +25,18 @@ export async function search(_req: Request, res: Response): Promise<void> {
 
 /** PUT /api/events/:id (admin) */
 export async function update(req: Request, res: Response): Promise<void> {
-  const event = await eventsService.update(req.params.id, req.body as UpdateEventInput);
+  const event = await eventsService.update(req.params.id as string, req.body as UpdateEventInput);
   res.json(event);
 }
 
 /** DELETE /api/events/:id (admin) */
 export async function remove(req: Request, res: Response): Promise<void> {
-  await eventsService.remove(req.params.id);
+  await eventsService.remove(req.params.id as string);
   res.status(204).send();
 }
 
 /** POST /api/events/:id/add-seats (admin) */
 export async function addSeats(req: Request, res: Response): Promise<void> {
-  const event = await eventsService.addSeats(req.params.id, req.body.seats as number);
+  const event = await eventsService.addSeats(req.params.id as string, req.body.seats as number);
   res.json(event);
 }
