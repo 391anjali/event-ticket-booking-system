@@ -3,11 +3,11 @@
  * (venue, category, date range, price range) and the booking flow.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import EventCard from '../components/EventCard';
 import BookingModal from '../components/BookingModal';
 import Spinner from '../components/Spinner';
-import { eventsApi } from '../api/client';
+import { ApiError, eventsApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { EventFilters, EventItem } from '../types';
@@ -45,6 +45,7 @@ export default function Home() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [needsAuth, setNeedsAuth] = useState(false);
   const [filters, setFilters] = useState<EventFilters>(emptyFilters);
   const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
 
@@ -55,17 +56,23 @@ export default function Home() {
     async (currentFilters: EventFilters) => {
       setLoading(true);
       setLoadError(null);
+      setNeedsAuth(false);
       try {
         const data = hasActiveFilters(currentFilters)
           ? await eventsApi.search(currentFilters)
           : await eventsApi.list();
         setEvents(data);
       } catch (err) {
-        setLoadError(
-          err instanceof Error
-            ? err.message
-            : 'Could not load events. Is the backend running on port 4001?',
-        );
+        if (err instanceof ApiError && err.status === 401) {
+          // The events API is protected per the assessment spec: invite sign-in.
+          setNeedsAuth(true);
+        } else {
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : 'Could not load events. Is the backend running on port 4001?',
+          );
+        }
       } finally {
         setLoading(false);
       }
@@ -224,7 +231,7 @@ export default function Home() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">
             {active ? 'Search results' : 'Upcoming events'}
-            {!loading && (
+            {!loading && !needsAuth && (
               <span className="ml-2 text-sm font-normal text-slate-500">
                 ({events.length} event{events.length === 1 ? '' : 's'})
               </span>
@@ -233,7 +240,29 @@ export default function Home() {
           {loading && <Spinner className="h-5 w-5 text-indigo-500" />}
         </div>
 
-        {loadError ? (
+        {needsAuth ? (
+          <div className="mt-6 rounded-2xl bg-white p-10 text-center ring-1 ring-slate-200">
+            <h3 className="text-lg font-semibold text-slate-900">Sign in to browse and book events</h3>
+            <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+              The events catalogue is available to signed-in users. Create a free account or use a
+              demo account (user@ticketflow.dev / User@123) to explore.
+            </p>
+            <div className="mt-5 flex justify-center gap-3">
+              <Link
+                to="/login"
+                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/register"
+                className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Create account
+              </Link>
+            </div>
+          </div>
+        ) : loadError ? (
           <div className="mt-6 rounded-2xl bg-rose-50 p-6 text-center ring-1 ring-rose-200">
             <p className="font-medium text-rose-700">{loadError}</p>
           </div>
