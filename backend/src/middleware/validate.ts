@@ -27,8 +27,11 @@ export const validateBody =
 
 export const validateQuery =
   <S extends z.ZodTypeAny>(schema: S) =>
-  (req: Request, _res: Response, next: NextFunction) => {
+  (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.query);
     if (!result.success) return next(badRequest(firstIssue(result.error)));
+    // Express 5 exposes req.query as a getter, so the parsed value is
+    // attached to res.locals for the controller to consume.
+    res.locals.query = result.data;
     next();
   };
