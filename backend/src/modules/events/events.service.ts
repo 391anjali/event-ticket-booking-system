@@ -9,7 +9,7 @@
 import type { Event, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { conflict, notFound } from '../../lib/httpError';
-import type { CreateEventInput, SearchEventsQuery } from './events.schema';
+import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './events.schema';
 
 export interface EventDTO {
   id: string;
@@ -115,4 +115,69 @@ export async function getEventOr404(id: string): Promise<Event> {
     throw notFound('Event not found.');
   }
   return event;
+}
+
+/**
+ * Update an event. When a new event code is supplied it must not collide
+ * with a *different* event (keeping the event's own code is fine).
+ */
+export async function update(id: string, input: UpdateEventInput): Promise<EventDTO> {
+  const event = await getEventOr404(id);
+
+  if (input.eventCode && input.eventCode !== event.eventCode) {
+    const existing = await prisma.event.findUnique({ where: { eventCode: input.eventCode } });
+    if (existing) {
+      throw conflict(`Event code "${input.eventCode}" is already in use by another event.`);
+    }
+  }
+
+  try {
+    const updated = await prisma.event.update({
+      where: { id },
+      data: {
+        ...(input.eventCode !== undefined && { eventCode: input.eventCode }),
+        ...(input.name !== undefined && { name: input.name }),
+        ...(input.venue !== undefined && { venue: input.venue }),
+        ...(input.category !== undefined && { category: input.category }),
+        ...(input.dateTime !== undefined && { dateTime: input.dateTime }),
+        ...(input.price !== undefined && { priceCents: toCents(input.price) }),
+        ...(input.seatsAvailable !== undefined && { seatsAvailable: input.seatsAvailable }),
+      },
+    });
+    return toEventDTO(updated);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      throw conflict(`Event code "${input.eventCode}" is already in use by another event.`);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Delete an event. Business rule: an event with confirmed bookings cannot
+ * be deleted - cancel those bookings first. Cancelled-only bookings are
+ * removed with the event (cascade).
+ */
+export async function remove(id: string): Promise<void> {
+  await getEventOr404(id);
+
+  const confirmed = await prisma.booking.count({ where: { eventId: id, status: 'confirmed' } });
+  if (confirmed > 0) {
+    throw conflict(
+      `This event cannot be deleted: ${confirmed} confirmed booking(s) exist. Cancel them first.`,
+    );
+  }
+
+  await prisma.event.delete({ where: { id } });
+}
+
+/** Add seats to an event (admin capacity management). Returns the updated event. */
+export async function addSeats(id: string, seats: number): Promise<EventDTO> {
+  await getEventOr404(id);
+
+  const updated = await prisma.event.update({
+    where: { id },
+    data: { seatsAvailable: { increment: seats } },
+  });
+  return toEventDTO(updated);
 }

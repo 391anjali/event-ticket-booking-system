@@ -80,6 +80,15 @@ export const updateEventSchema = z
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
+export const addSeatsSchema = z.object({
+  seats: z
+    .number({ required_error: 'seats is required', invalid_type_error: 'seats must be a number' })
+    .int('seats must be a whole number')
+    .min(1, 'seats must be at least 1'),
+});
+
+export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
+
 /** Turn empty query params into `undefined` so they are treated as "not set". */
 const emptyToUndefined = <T>(schema: z.ZodType<T>) =>
   z.preprocess(
